@@ -1,0 +1,35 @@
+
+# Research data and microscopy images
+data/
+lab_data/
+raw_data/
+*.tif
+*.tiff
+*.nd2
+*.czi
+*.lif
+*.mat
+*.zarr/
+
+# Generated scientific outputs
+outputs/
+results/
+exports/
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# JavaScript dependencies and build output
+node_modules/
+dist/
+build/
+
+# Credentials and local settings
+.env
+.env.*
+!.env.example
+
