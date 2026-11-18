@@ -1,5 +1,5 @@
 # Hyphal Rheotropism Analysis
-### Computational Image Processing, Curvature-Based Filament Detection & Flow-Responsive Growth Quantification
+### Fungal Network Analysis & Rheotropism Quantification
 
 **Research & Development | Python · Computer Vision · Scientific Computing · Image Analysis**
 
