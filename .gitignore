@@ -1,35 +1,35 @@
-
-# Research data and microscopy images
-data/
-lab_data/
-raw_data/
+# Research data and generated results must NEVER be committed
 *.tif
 *.tiff
+*.ome.tif
+*.ome.tiff
 *.nd2
 *.czi
 *.lif
-*.mat
-*.zarr/
-
-# Generated scientific outputs
-outputs/
+*.oib
+*.oif
+*.lsm
+data/
+raw/
+sample_data/
 results/
 exports/
-
-# Python environments and caches
+output/
+*.csv
+!backend/tests/**/*.csv
+# Environments, caches, secrets
 .venv/
 venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-
-# JavaScript dependencies and build output
-node_modules/
-dist/
-build/
-
-# Credentials and local settings
+.mypy_cache/
+.ipynb_checkpoints/
 .env
 .env.*
-!.env.example
-
+*.pem
+*.key
+secrets*
+node_modules/
+.DS_Store
+Thumbs.db

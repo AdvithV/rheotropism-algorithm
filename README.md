@@ -1,179 +1,35 @@
-# Hyphal Rheotropism Analysis
-### Fungal Network Analysis & Rheotropism Quantification
+# hyphae-lab — local analysis of fungal hyphae (rheotropism research tool)
 
-**Research & Development | Python · Computer Vision · Scientific Computing · Image Analysis**
+Status: **experimental local TIFF analysis + configurable skeleton/graph-counting controls**. See `docs/AUDIT.md` for the implemented features and remaining validation limits.
 
-An experimental computational framework for reconstructing fungal filament networks, tracking hyphal growth, and quantifying directional responses to fluid flow in microfluidic environments.
+**Privacy:** the server binds to `127.0.0.1` only, rejects other Host headers, loads no CDN/fonts/analytics, and makes no outgoing requests. TIFFs you pick are copied to a temp folder on this computer and deleted when you load another dataset or stop the server. Never commit data: `.gitignore` excludes TIFF/ND2/CZI/LIF, `data/`, `results/`, CSVs, caches and secrets.
 
-**Researcher:** Advith Velamakanni  
-**Lab:** Biofluids Laboratory, University of Massachusetts Amherst  
-**Status:** Active development — preliminary Python backend and interactive synthetic-data proof of concept
+## Windows install (no MATLAB)
+1. Install Python 3.10+ from python.org (tick *Add python.exe to PATH*).
+2. Double-click `setup_windows.bat` (creates `.venv`, installs `requirements.txt`).
+3. Double-click `run_windows.bat`; the app opens at http://127.0.0.1:8765/ (close the window to stop).
+4. Optional: `run_tests_windows.bat`. Browser tests need `playwright install chromium` once; they skip otherwise.
 
----
+## Using real TIFFs (tab "4 · Real TIFF (local)")
+* **Load** one file (single frame, multipage, OME-TIFF, ImageJ stack, RGB) or several single-time files; for several files choose natural filename order, selection order, or a custom 1-based list (e.g. `3,1,2`).
+* **Axes:** letters come from TIFF metadata (T time, Z slice, C channel). A Z-stack is never treated as time. Any axis with unknown meaning (e.g. a plain multipage file) must be declared by you as time / z / channel. Z can be a slice or a max/mean projection.
+* **Multi-frame navigation:** the main toolbar and the TIFF-specific frame slider stay synchronized. Previous/next, play/restart, and speed navigate a time-axis TIFF. After the first *Run analysis*, frame changes automatically rerun the current image analysis on the selected frame. This is per-frame analysis, not tip-identity tracking.
+* **Calibration:** µm/px and frame interval start as NOT SET. Metadata values are offered via *use as calibration* but never applied automatically. Without µm/px, everything is in pixels and no calibrated speed is computed.
+* **Flow φ:** mathematical convention, degrees counter-clockwise from +x with **y up** (screen right = 0°, screen up = 90°). Image rows run downward; the backend converts.
+* **Filaments** bright/dark/auto, scales σ (px), background σ, thresholds k_lo/k_hi (robust-σ units), minimum component size, ROI (drag on the image or type `x0,y0,x1,y1`, y down). The main-toolbar Smoothing σ and Sensitivity controls are linked to the three Hessian scales and hysteresis thresholds in Tab 4.
+* **Skeleton controls:** Zhang (default) or Lee skeletonization; optional terminal-spur pruning (default 0 px/off); optional minimum branch length for the reported count (default 0 px, so all branches count). The defaults preserve the original Zhang skeletonization with no pruning or count cutoff.
+* **Graph-based structure summary:** network components, terminal tips, junction nodes, branch-segment count and branch lengths. A branch segment is a skeleton path between endpoints and junction clusters. This is a topology-derived count, **not a validated count of biologically independent hyphae**: touching or crossing structures can still merge in the binary mask. Inspect the centerline and junction overlays before interpreting the number.
+* **Output:** ridge-response map, binary segmentation mask, skeleton-only view, orientation map (hue = axial angle), centerline candidates, tip and junction candidates, axial orientation histogram, ⟨cos 2(θ−φ)⟩ (axial alignment with the flow *axis*), CSV export (local download).
+* Multi-frame files can be navigated and analyzed one frame at a time. The program does **not** yet link tip identities across frames; tip displacement, growth speed and directed rheotropism are therefore not computed.
+* Meijering remains an independent visual comparison layer; it does not replace the Hessian segmentation or skeleton by default.
+* Not a TIFF reader for ND2/CZI/LIF: export to TIFF/OME-TIFF first.
 
-## Overview
+Make small synthetic test files: `python tools/make_synthetic_tiffs.py` (writes `sample_data/`, git-ignored).
 
-Fungal rheotropism describes how fungal growth responds to fluid flow. Quantifying this behavior requires identifying individual hyphae, resolving complex network structures, and measuring changes in growth direction across time-lapse microscopy images.
+## Layout
+`backend/hyphae/` (`tiffio.py` axes & metadata, `ridge.py` Hessian/ridge and skeleton graph pipeline, `synth.py`, `server.py`), `backend/tests/`, `frontend/index.html` (original demo + tab 4) and `tiff_panel.js`, `docs/AUDIT.md`.
 
-Traditional skeletonization pipelines operate primarily on binary image connectivity. While effective for isolated filaments, these approaches can produce artificial connections when hyphae overlap or grow in dense, branching networks.
+## Validation status
+The current automated suite includes known-geometry synthetic checks for isolated filaments, Y-shaped branching, disconnected components, spur pruning, TIFF round-tripping, intermediate mask/skeleton outputs, and frame-by-frame analysis of a multi-frame TIFF. Latest local run: **44 passed, 3 skipped**. The skipped tests are browser-based Playwright checks because the managed browser runtime could not be launched in this environment.
 
-This project investigates an alternative approach based on **differential image geometry, multiscale ridge detection, and temporal trajectory analysis**.
-
-The long-term objective is a unified computational platform capable of transforming raw microscopy images into interpretable measurements of fungal morphology and directional growth.
-
-## Technical Approach
-
-### 1. Curvature-Based Ridge Detection
-
-Rather than treating fungal structures exclusively as connected foreground pixels, the proposed method models grayscale microscopy images as a continuous intensity field:
-
-**I(x, y)**
-
-Spatial derivatives describe local intensity variations. The Hessian matrix captures second-order changes:
-
-\[
-H(I)=
-\begin{bmatrix}
-I_{xx} & I_{xy}\\
-I_{xy} & I_{yy}
-\end{bmatrix}
-\]
-
-Its eigenvalues characterize local intensity curvature, while its eigenvectors identify the corresponding principal directions.
-
-For elongated filament-like structures, the cross-filament and longitudinal curvature responses can differ substantially, providing useful evidence for ridge detection and orientation estimation.
-
-The approach combines these principles with multiscale filtering to accommodate variations in filament thickness and contrast.
-
-### 2. Network Reconstruction and Intersection Analysis
-
-A central research challenge is distinguishing genuine branching junctions from apparent intersections between independent hyphae.
-
-The proposed framework investigates combining:
-
-- Local ridge orientation and curvature continuity.
-- Intensity-profile consistency.
-- Geometric constraints on filament trajectories.
-- Temporal information from successive microscopy frames.
-- Confidence-aware handling of ambiguous intersections.
-
-The objective is to reduce false network connectivity and preserve individual filament identities when supported by image evidence.
-
-### 3. Temporal Hyphal Tracking
-
-Successive microscopy frames provide information about filament extension, displacement, branching, and changes in growth direction.
-
-Planned tracking functionality includes individual tip detection, trajectory association, growth-rate estimation, and uncertainty-aware handling of ambiguous matches.
-
-### 4. Quantitative Rheotropism Analysis
-
-For a tracked tip with displacement vector **Δp** and a known fluid-flow direction **f**, directional alignment can be characterized using:
-
-\[
-\cos(\theta)=
-\frac{\Delta\mathbf{p}\cdot\mathbf{f}}
-{\|\Delta\mathbf{p}\|\|\mathbf{f}\|}
-\]
-
-This provides a signed measure of directional growth relative to flow:
-
-- **+1:** Growth parallel to flow.
-- **0:** Growth perpendicular to flow.
-- **−1:** Growth against flow.
-
-With spatial and temporal calibration, the framework can also quantify growth speed and velocity components relative to flow.
-
-These measurements are intended to support comparisons across time points, experimental conditions, and independent biological replicates.
-
-## Interactive Visualization
-
-An interactive synthetic-data prototype was developed to demonstrate the proposed analytical workflow.
-
-Its interface includes:
-
-- Animated fungal growth and color-coded hyphal trajectories.
-- Pseudo-3D visualization of grayscale intensity.
-- Visual comparisons of skeletonization and ridge-aware tracking.
-- Adjustable fluid-flow direction.
-- Directional histograms and alignment statistics.
-- Growth-speed visualization and ambiguous-match indicators.
-
-**The demonstration uses synthetic fungal data, not experimental microscopy images.** Its visualizations illustrate the intended analytical capabilities and are not evidence of validated real-image tracking.
-
-The animation's original source has not yet been integrated into this repository.
-
-## Current Implementation
-
-The experimental Python foundation is available on the `starter/local-tiff-analysis` development branch.
-
-| Component | Status |
-|---|---|
-| Local TIFF metadata inspection | Implemented |
-| TIFF frame/channel selection for supported formats | Implemented |
-| Multiscale ridge-enhancement preview | Implemented |
-| Flow-alignment calculations for known tip coordinates | Implemented |
-| Synthetic unit-test cases | Written; full test suite pending verification |
-| Automatic hyphal tip detection | Planned |
-| Crossing-aware identity tracking | Under investigation |
-| Real-image rheotropism quantification | Not yet validated |
-| Interactive frontend/backend integration | Planned |
-| Machine-learning integration | Future research direction |
-
-The current implementation uses Python, NumPy, SciPy, scikit-image, tifffile, Matplotlib, and pytest.
-
-## Research Motivation
-
-This project originated from limitations encountered while evaluating existing fungal-network analysis tools, including segmentation and skeletonization workflows.
-
-The broader objective is to develop an **extensible, locally controlled analysis environment** that:
-
-- Consolidates image preprocessing, tracking, measurement, and visualization.
-- Supports reproducible and customizable experimental analyses.
-- Makes individual trajectories and uncertain tracking decisions inspectable.
-- Enables comparison with independently generated rheotropism measurements.
-- Can be extended by future researchers without depending on a fixed external software workflow.
-
-## Development Roadmap
-
-**Phase I — Image Processing Foundation**
-- Local TIFF integration.
-- Multiscale ridge enhancement.
-- Visualization and parameter evaluation.
-
-**Phase II — Network Reconstruction**
-- Centerline extraction.
-- Filament tracing and intersection analysis.
-- False-connection detection and quantitative validation.
-
-**Phase III — Temporal Tracking**
-- Hyphal tip detection.
-- Frame-to-frame identity assignment.
-- Growth-direction and speed measurements.
-
-**Phase IV — Rheotropism Analysis**
-- Flow-relative trajectory statistics.
-- Experimental comparisons.
-- Reproducible plots and structured data export.
-
-**Phase V — Advanced Methods**
-- Machine-learning-assisted segmentation and tracking.
-- Confidence-aware network reconstruction.
-- Scalable analysis of dense fungal colonies.
-
-## Validation and Reproducibility
-
-The framework is intended for scientific use only after validation against appropriate ground truth and independent reference measurements.
-
-Planned evaluation metrics include centerline detection accuracy, false-bridge rate, tip-tracking error, identity-switch frequency, and angular measurement error.
-
-**Current results are exploratory and should not be interpreted as validated experimental findings.**
-
-## Data Privacy
-
-Raw microscopy images and unpublished experimental datasets are excluded from version control and are intended to remain within authorized local research environments.
-
-This repository contains software-development materials, not laboratory image datasets.
-
----
-
-*Developed as an undergraduate research initiative at the University of Massachusetts Amherst, combining computational imaging, mathematical modeling, and experimental biofluid mechanics.*
+This is still an exploratory analysis tool. The graph counter has not yet been benchmarked against manually annotated real microscopy images, and dense-colony crossing resolution, temporal tracking, and directed rheotropism remain future work. Do not treat the branch-segment count as a definitive biological hypha count until it has been validated against annotated lab images.

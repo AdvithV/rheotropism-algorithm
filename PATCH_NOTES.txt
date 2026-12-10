@@ -1,0 +1,17 @@
+Hyphae Lab patch — real TIFF frame navigation and skeleton diagnostics
+
+Extract this ZIP into the ROOT of your existing Hyphae Lab project folder (the folder containing run_windows.bat). Allow the files to overwrite the matching paths. This archive contains only changed/new files, not the complete application.
+
+Changed/new files:
+- frontend/index.html
+- frontend/tiff_panel.js
+- backend/hyphae/ridge.py
+- backend/hyphae/server.py
+- backend/tests/test_server.py
+- backend/tests/test_ui_smoke.py
+- README.md
+- CHANGELOG.md
+- docs/AUDIT.md
+- docs/USER_HANDBOOK.md
+
+After replacing the files, restart the app with .\run_windows.bat. Existing .venv and TIFF data are not included or changed.
