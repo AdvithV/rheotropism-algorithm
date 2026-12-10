@@ -1,4 +1,4 @@
-# hyphae-lab — local analysis of fungal hyphae (rheotropism research tool)
+# Rheotropism Algorithm — local analysis of fungal hyphae (rheotropism research tool)
 
 Status: **experimental local TIFF analysis + configurable skeleton/graph-counting controls**. See `docs/AUDIT.md` for the implemented features and remaining validation limits.
 
